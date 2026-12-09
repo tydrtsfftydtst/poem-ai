@@ -1,0 +1,93 @@
+/* ================= 1. 底色与内容层级 ================= */
+html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
+    background-color: #0b0f19 !important;
+    background-image: radial-gradient(circle at 50% 50%, #1a1a2e 0%, #0b0f19 100%) !important;
+    color: #fff;
+    overflow: hidden;
+}
+
+.block-container {
+    padding-left: 1rem !important; padding-right: 1rem !important; max-width: 100% !important; position: relative; z-index: 10 !important;
+}
+
+.main-title { text-align: center; color: #64ffda !important; font-size: 3.2em; font-weight: 800; letter-spacing: 4px; margin-top: 20px; text-shadow: 0 0 20px rgba(100, 255, 218, 0.6); }
+.sub-title { text-align: center; color: #8892b0 !important; font-size: 1.2em; letter-spacing: 2px; margin-bottom: 40px; }
+
+/* ================= 2. 上传组件美化 ================= */
+[data-testid='stFileUploader'] {
+    background-color: rgba(17, 25, 40, 0.6) !important; border: 2px dashed #64ffda !important; border-radius: 12px !important; padding: 40px !important; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 0 20px rgba(100, 255, 218, 0.15);
+}
+[data-testid='stFileUploader'] > div:first-child { display: none !important; }
+[data-testid='stFileUploader'] button {
+    background: linear-gradient(90deg, #64ffda 0%, #3b82f6 100%) !important; color: #0b0f19 !important; border-radius: 30px !important; border: none !important; padding: 12px 40px !important; font-weight: bold !important; font-size: 1.1em !important; box-shadow: 0 4px 15px rgba(100, 255, 218, 0.4); transition: transform 0.2s;
+}
+[data-testid='stFileUploader'] button:hover { transform: scale(1.05); }
+
+/* ================= 3. 诗词卡片 ================= */
+.poem-card { background: rgba(255, 255, 255, 0.9); border-left: 5px solid #8b2c23; border-radius: 12px; padding: 25px; margin-bottom: 25px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2); }
+.poem-title { color: #111; font-size: 1.6em; font-weight: bold; margin-bottom: 15px; text-align: center; font-family: 'KaiTi', '楷体', serif; }
+.poem-content { font-size: 1.4em; color: #222; line-height: 2; text-align: center; margin-bottom: 20px; font-family: 'KaiTi', '楷体', serif; }
+.poem-reason { background: rgba(0, 0, 0, 0.04); padding: 15px; border-radius: 8px; color: #444; font-size: 1em; }
+
+/* ================= 4. 密集且错落的瀑布流特效 ================= */
+.z-poem {
+    position: absolute;
+    top: -30%;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font-family: 'KaiTi', '楷体', serif;
+    letter-spacing: 15px;
+    white-space: nowrap;
+    z-index: 1;
+    opacity: 0;
+    /* 基础动画：18秒一圈 */
+    animation: fallDown 18s linear infinite;
+}
+
+.layer-near { font-size: 4.5em; color: rgba(255, 255, 255, 0.8); text-shadow: 0 0 20px rgba(255, 255, 255, 0.3); }
+.layer-mid { font-size: 2.8em; color: rgba(229, 192, 123, 0.4); }
+.layer-far { font-size: 1.8em; color: rgba(255, 255, 255, 0.1); }
+
+/*
+   👇 核心微调：
+   1. 时间上：2~3 个一组集中出现，然后留一点空白，再来下一波。
+   2. 速度上：有些用 18s，有些用 22s，有些用 15s（改 animation-duration），让它们下坠速度不一样。
+*/
+
+/* 第一波（开局1.5秒后，直接下3条不同速度的） */
+.pos-1 { left: 2%; animation-delay: 1.5s; animation-duration: 20s; }
+.pos-2 { left: 10%; animation-delay: 1.8s; animation-duration: 16s; }
+.pos-3 { left: 15%; animation-delay: 2.2s; animation-duration: 22s; }
+
+/* 第二波（大约在第5秒出现一波密集的） */
+.pos-4 { left: 22%; animation-delay: 5.0s; animation-duration: 18s; }
+.pos-5 { left: 30%; animation-delay: 5.3s; animation-duration: 24s; }
+.pos-6 { left: 38%; animation-delay: 5.8s; animation-duration: 17s; }
+
+/* 第三波（第9秒左右） */
+.pos-7 { left: 45%; animation-delay: 9.0s; animation-duration: 19s; }
+.pos-8 { left: 55%; animation-delay: 9.2s; animation-duration: 15s; }
+.pos-9 { left: 60%; animation-delay: 9.7s; animation-duration: 21s; }
+
+/* 第四波（第13秒左右） */
+.pos-10 { left: 68%; animation-delay: 13.0s; animation-duration: 18s; }
+.pos-11 { left: 75%; animation-delay: 13.4s; animation-duration: 23s; }
+.pos-12 { left: 82%; animation-delay: 13.9s; animation-duration: 16s; }
+
+/* 第五波（填补缝隙，错开时间） */
+.pos-13 { left: 88%; animation-delay: 3.5s; animation-duration: 22s; }
+.pos-14 { left: 95%; animation-delay: 7.2s; animation-duration: 19s; }
+.pos-15 { left: 25%; animation-delay: 11.1s; animation-duration: 17s; }
+.pos-16 { left: 65%; animation-delay: 15.5s; animation-duration: 20s; }
+.pos-17 { left: 50%; animation-delay: 0.8s; animation-duration: 18s; }
+.pos-18 { left: 12%; animation-delay: 16.8s; animation-duration: 21s; }
+.pos-19 { left: 78%; animation-delay: 8.2s; animation-duration: 16s; }
+.pos-20 { left: 42%; animation-delay: 2.8s; animation-duration: 25s; }
+
+/* 动画曲线 */
+@keyframes fallDown {
+    0% { transform: translateY(0); opacity: 0; }
+    10% { opacity: 1; }
+    85% { opacity: 1; }
+    100% { transform: translateY(130vh); opacity: 0; }
+}
