@@ -67,7 +67,16 @@ def analyze_image_with_ai(uploaded_file):
     base64_image = base64.b64encode(image_bytes).decode('utf-8')
     url = "https://open.bigmodel.cn/api/paas/v4/chat/completions"
     headers = {"Authorization": f"Bearer {API_KEY}", "Content-Type": "application/json"}
-    prompt = "请分析这张图片的视觉特征与情感氛围。提取3-5个核心意境关键词。必须从以下类别中选：季节（如春、秋）、时间（如黄昏、夜晚）、自然元素（如山、江水、花）、情绪（如孤寂、喜悦）。直接返回JSON数组，例如：[\"春\", \"花\", \"喜悦\"]"
+    prompt = """
+    你是一位精通中国古典文学的植物学与视觉专家。
+    请仔细观察这张图片，提取出画面中**最具体、最核心**的视觉元素。
+    要求：
+    1. 必须识别出具体的植物种类（如：桃花、樱花、梅花、柳树、竹子、荷花），绝不能只写“花”或“树”。
+    2. 必须识别出具体的天气或时间（如：清晨、黄昏、雨天、雪天）。
+    3. 必须识别出具体的场景（如：古建、山水、江边、庭院）。
+    4. 结合画面情绪，给出1-2个情感词汇（如：生机、孤寂、思念、喜悦）。
+    请直接返回一个 JSON 格式的数组，不要包含任何废话。例如：["樱花", "晴天", "庭院", "生机"]
+    """
     data = {"model": "glm-4v-flash", "messages": [{"role": "user", "content": [
         {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{base64_image}"}},
         {"type": "text", "text": prompt}]}]}
