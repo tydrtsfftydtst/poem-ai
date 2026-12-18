@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 import os
 import re
 import json
@@ -452,7 +453,6 @@ with col2:
     if "show_camera" not in st.session_state:
         st.session_state.show_camera = False
 
-    # 弹出式双选项按钮（点 Upload 后下面出现拍照/上传照片）
     if st.button("📤 Upload", use_container_width=True):
         st.session_state.show_camera = not st.session_state.show_camera
 
@@ -461,7 +461,6 @@ with col2:
     if st.session_state.show_camera:
         c1, c2 = st.columns(2)
         with c1:
-            # 真正调用手机相机的原生组件
             uploaded_file = st.camera_input("📷 拍照")
         with c2:
             uploaded_file = st.file_uploader(
@@ -504,12 +503,30 @@ with col2:
                 )
                 st.markdown(html_text, unsafe_allow_html=True)
 
+            # ===== 结果卡片：按手绘图1排版（左：Top/题/诗人，右：竖排诗句），去双书名号 =====
             for i, res in enumerate(top3):
-                st.markdown(
-                    '<div class="poem-card">'
-                    '<div class="poem-title">Top ' + str(i + 1) + ' 《' + res["poem"]["title"] + '》 · ' + res["poem"]["author"] + ' · ' + res["poem"]["era"] + '</div>'
-                    '<div class="poem-content">' + res["poem"]["content"] + '</div>'
-                    '<div class="poem-reason"><b>匹配理由：</b>' + res["reason"] + '</div>'
-                    '</div>',
-                    unsafe_allow_html=True
+                p = res["poem"]
+                title_clean = p["title"].strip("《》")
+                content_clean = p["content"].strip()
+                author_clean = p["author"].strip()
+
+                # 将诗句按标点拆成竖列（一句一列）
+                segments = re.split(r"[，。！？；、\s]+", content_clean)
+                segments = [s for s in segments if s]
+                vertical_cols = "".join(
+                    '<div class="ink-verse-col">' + seg + '</div>' for seg in segments
                 )
+
+                card_html = (
+                    '<div class="ink-poem-card">'
+                    '  <div class="ink-left">'
+                    '    <div class="ink-top">Top ' + str(i + 1) + '</div>'
+                    '    <div class="ink-title">' + title_clean + '</div>'
+                    '    <div class="ink-author">诗人：' + author_clean + '</div>'
+                    '  </div>'
+                    '  <div class="ink-divider"></div>'
+                    '  <div class="ink-right">' + vertical_cols + '</div>'
+                    '</div>'
+                    '<div class="poem-reason"><b>匹配理由：</b>' + res["reason"] + '</div>'
+                )
+                st.markdown(card_html, unsafe_allow_html=True)

@@ -1,0 +1,257 @@
+/* ================= 1. 星空底色 ================= */
+html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
+    background-color: #0b0f19 !important;
+    background-image:
+        radial-gradient(circle at 15% 50%, rgba(76, 29, 149, 0.18), transparent 28%),
+        radial-gradient(circle at 85% 30%, rgba(14, 116, 144, 0.18), transparent 28%),
+        radial-gradient(1px 1px at 20px 30px, #ffffff, rgba(0,0,0,0)),
+        radial-gradient(2px 2px at 90px 40px, #ffffff, rgba(0,0,0,0)),
+        radial-gradient(1px 1px at 160px 120px, #ffffff, rgba(0,0,0,0)),
+        radial-gradient(2px 2px at 230px 50px, #ffffff, rgba(0,0,0,0)) !important;
+    background-repeat: repeat !important;
+    background-size: 100% 100%, 100% 100%, 300px 200px, 300px 200px, 300px 200px, 300px 200px !important;
+    color: #e2e8f0 !important;
+    overflow-x: hidden !important;
+}
+
+.block-container {
+    padding-left: 1rem !important;
+    padding-right: 1rem !important;
+    max-width: 100% !important;
+    position: relative !important;
+    z-index: 10 !important;
+}
+
+/* ================= 2. 标题 ================= */
+.main-title {
+    text-align: center;
+    color: #64ffda !important;
+    font-size: 3.2em;
+    font-weight: 800;
+    letter-spacing: 4px;
+    margin-top: 20px;
+    text-shadow: 0 0 20px rgba(100, 255, 218, 0.6);
+    position: relative;
+    z-index: 10;
+}
+
+.sub-title {
+    text-align: center;
+    color: #8892b0 !important;
+    font-size: 1.2em;
+    letter-spacing: 2px;
+    margin-bottom: 40px;
+    position: relative;
+    z-index: 10;
+}
+
+/* ================= 3. 上传框 ================= */
+[data-testid='stFileUploader'] {
+    background-color: rgba(17, 25, 40, 0.65) !important;
+    border: 2px dashed #64ffda !important;
+    border-radius: 14px !important;
+    padding: 36px !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 0 20px rgba(100, 255, 218, 0.15);
+    position: relative;
+    z-index: 10;
+}
+
+[data-testid='stFileUploader'] button {
+    background: linear-gradient(90deg, #64ffda 0%, #3b82f6 100%) !important;
+    color: #0b0f19 !important;
+    border-radius: 24px !important;
+    border: none !important;
+    padding: 10px 28px !important;
+    font-weight: bold !important;
+}
+
+.hint-box {
+    text-align: center;
+    color: #cfd8e3;
+    margin-top: 20px;
+    font-size: 0.95em;
+    line-height: 2.1;
+    position: relative;
+    z-index: 10;
+    text-shadow: 0 2px 5px rgba(0, 0, 0, 0.8);
+}
+
+/* ================= 4. 解析信息面板 ================= */
+.info-panel {
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(100, 255, 218, 0.35);
+    border-left: 4px solid #64ffda;
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin: 18px 0;
+    color: #dbeafe;
+    line-height: 1.9;
+    font-size: 0.98em;
+    backdrop-filter: blur(10px);
+    position: relative;
+    z-index: 10;
+}
+
+/* ================= 5. 水墨诗词卡片（按手绘图1排版） ================= */
+.ink-poem-card {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    background: rgba(250, 248, 240, 0.94);
+    border-left: 6px solid #7a2e2e;
+    border-radius: 12px;
+    padding: 22px 26px;
+    margin-bottom: 10px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    position: relative;
+    z-index: 10;
+    gap: 18px;
+}
+
+.ink-left {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    border-right: 1px solid rgba(0, 0, 0, 0.15);
+    padding-right: 14px;
+}
+
+.ink-top {
+    font-family: 'KaiTi', '楷体', 'STKaiti', serif;
+    font-size: 1.25rem;
+    color: #8b2c23;
+    font-weight: bold;
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+}
+
+.ink-title {
+    font-family: 'KaiTi', '楷体', 'STKaiti', serif;
+    font-size: 1.7rem;
+    font-weight: 800;
+    color: #1f2937;
+    margin-bottom: 10px;
+    letter-spacing: 2px;
+}
+
+.ink-author {
+    font-family: 'KaiTi', '楷体', 'STKaiti', serif;
+    font-size: 1.25rem;
+    color: #374151;
+    font-weight: bold;
+    letter-spacing: 2px;
+}
+
+.ink-divider {
+    display: none;
+}
+
+.ink-right {
+    flex: 1.6;
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 12px;
+    padding-left: 10px;
+    overflow-x: auto;
+}
+
+.ink-verse-col {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font-family: 'KaiTi', '楷体', 'STKaiti', '行楷', serif;
+    font-size: 1.35rem;
+    line-height: 1.8;
+    letter-spacing: 4px;
+    color: #111827;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.poem-reason {
+    background: rgba(15, 23, 42, 0.8);
+    padding: 14px 18px;
+    border-radius: 10px;
+    color: #dbeafe;
+    font-size: 0.98em;
+    border-left: 4px solid #64ffda;
+    margin-bottom: 26px;
+    position: relative;
+    z-index: 10;
+}
+
+/* ================= 6. 瀑布流古诗 ================= */
+.full-bg-poem-container {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    overflow: hidden !important;
+    pointer-events: none !important;
+    z-index: 1 !important;
+}
+
+.z-poem {
+    position: absolute;
+    top: -30%;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font-family: 'KaiTi', '楷体', serif;
+    font-weight: 700;
+    letter-spacing: 14px;
+    white-space: nowrap;
+    opacity: 0;
+    animation-name: fallDown;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+    animation-fill-mode: both;
+    animation-duration: 18s;
+}
+
+.layer-near { font-size: 4.2em; color: rgba(255, 255, 255, 0.78); text-shadow: 0 0 18px rgba(255, 255, 255, 0.3); }
+.layer-mid { font-size: 2.8em; color: rgba(229, 192, 123, 0.45); }
+.layer-far { font-size: 1.8em; color: rgba(255, 255, 255, 0.16); }
+
+.pos-1  { left: 2%;  animation-delay: 1.5s; animation-duration: 20s; }
+.pos-2  { left: 9%;  animation-delay: 1.9s; animation-duration: 16s; }
+.pos-3  { left: 14%; animation-delay: 2.4s; animation-duration: 22s; }
+.pos-4  { left: 21%; animation-delay: 4.8s; animation-duration: 18s; }
+.pos-5  { left: 29%; animation-delay: 5.1s; animation-duration: 23s; }
+.pos-6  { left: 37%; animation-delay: 5.6s; animation-duration: 17s; }
+.pos-7  { left: 44%; animation-delay: 8.6s; animation-duration: 19s; }
+.pos-8  { left: 53%; animation-delay: 9.0s; animation-duration: 15s; }
+.pos-9  { left: 59%; animation-delay: 9.5s; animation-duration: 21s; }
+.pos-10 { left: 67%; animation-delay: 12.5s; animation-duration: 18s; }
+.pos-11 { left: 74%; animation-delay: 12.9s; animation-duration: 24s; }
+.pos-12 { left: 81%; animation-delay: 13.4s; animation-duration: 16s; }
+.pos-13 { left: 87%; animation-delay: 3.2s; animation-duration: 22s; }
+.pos-14 { left: 94%; animation-delay: 6.8s; animation-duration: 19s; }
+.pos-15 { left: 24%; animation-delay: 10.8s; animation-duration: 17s; }
+.pos-16 { left: 64%; animation-delay: 14.8s; animation-duration: 20s; }
+.pos-17 { left: 49%; animation-delay: 1.6s; animation-duration: 18s; }
+.pos-18 { left: 11%; animation-delay: 15.6s; animation-duration: 21s; }
+.pos-19 { left: 78%; animation-delay: 7.8s; animation-duration: 16s; }
+.pos-20 { left: 41%; animation-delay: 3.0s; animation-duration: 25s; }
+
+@keyframes fallDown {
+    0% { transform: translateY(-10vh); opacity: 0; }
+    8% { opacity: 1; }
+    85% { opacity: 0.85; }
+    100% { transform: translateY(118vh); opacity: 0; }
+}
+
+/* ================= 7. 手机适配 ================= */
+@media screen and (max-width: 768px) {
+    .z-poem { display: none !important; }
+    .main-title { font-size: 2.2em !important; letter-spacing: 2px; }
+    .sub-title { font-size: 1em !important; }
+    .ink-poem-card { flex-direction: column; }
+    .ink-left { border-right: none; border-bottom: 1px dashed rgba(0,0,0,0.2); padding-bottom: 12px; padding-right: 0; }
+}
