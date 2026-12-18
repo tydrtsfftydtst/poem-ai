@@ -1,5 +1,4 @@
 import streamlit as st
-import streamlit.components.v1 as components
 import os
 import re
 import json
@@ -450,11 +449,32 @@ st.markdown('<div class="sub-title">一眼万年，AI 为你寻找跨越时空�
 col1, col2, col3 = st.columns([1, 2, 1])
 
 with col2:
-    uploaded_file = st.file_uploader(
-        "📸 点此拍照 或 上传照片",
-        type=["jpg", "jpeg", "png"],
-        label_visibility="visible"
-    )
+    if "show_camera" not in st.session_state:
+        st.session_state.show_camera = False
+
+    # 弹出式双选项按钮（点 Upload 后下面出现拍照/上传照片）
+    if st.button("📤 Upload", use_container_width=True):
+        st.session_state.show_camera = not st.session_state.show_camera
+
+    uploaded_file = None
+
+    if st.session_state.show_camera:
+        c1, c2 = st.columns(2)
+        with c1:
+            # 真正调用手机相机的原生组件
+            uploaded_file = st.camera_input("📷 拍照")
+        with c2:
+            uploaded_file = st.file_uploader(
+                "🖼️ 上传照片",
+                type=["jpg", "jpeg", "png"],
+                label_visibility="visible"
+            )
+    else:
+        uploaded_file = st.file_uploader(
+            "📸 点此拍照 或 上传照片",
+            type=["jpg", "jpeg", "png"],
+            label_visibility="visible"
+        )
 
     if uploaded_file is None:
         st.markdown(
@@ -493,69 +513,3 @@ with col2:
                     '</div>',
                     unsafe_allow_html=True
                 )
-
-# ================= 7. 注入 JS：点击 Upload 下方弹出【拍照 / 上传照片】 =================
-menu_js = """
-<script>
-(function() {
-    const doc = window.parent.document;
-    function initUploadMenu() {
-        const uploader = doc.querySelector('[data-testid="stFileUploader"]');
-        if (!uploader) return;
-        const input = uploader.querySelector('input[type="file"]');
-        if (!input) return;
-        input.setAttribute('accept', 'image/*');
-
-        const buttons = uploader.querySelectorAll('button');
-        if (!buttons.length) return;
-        const uploadBtn = buttons[0];
-
-        if (uploadBtn.dataset.menuBound === '1') return;
-        uploadBtn.dataset.menuBound = '1';
-
-        let menu = doc.getElementById('custom-upload-menu');
-        if (!menu) {
-            menu = doc.createElement('div');
-            menu.id = 'custom-upload-menu';
-            menu.innerHTML = '<div class="cu-opt" id="cu-camera">📷 拍照</div><div class="cu-opt" id="cu-album">🖼️ 上传照片</div>';
-            menu.style.cssText = 'display:none;position:absolute;z-index:999999;background:rgba(17,25,40,0.96);border:1px solid #64ffda;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,0.6);padding:8px;min-width:170px;backdrop-filter:blur(10px);';
-            const style = doc.createElement('style');
-            style.innerHTML = '.cu-opt{padding:12px 16px;color:#fff;font-size:15px;text-align:center;border-radius:8px;cursor:pointer;font-family:sans-serif;} .cu-opt:hover,.cu-opt:active{background:rgba(100,255,218,0.2);color:#64ffda;}';
-            doc.head.appendChild(style);
-            doc.body.appendChild(menu);
-
-            doc.getElementById('cu-camera').addEventListener('click', function(e) {
-                e.stopPropagation();
-                menu.style.display = 'none';
-                input.setAttribute('accept', 'image/*');
-                input.setAttribute('capture', 'environment');
-                input.click();
-            });
-            doc.getElementById('cu-album').addEventListener('click', function(e) {
-                e.stopPropagation();
-                menu.style.display = 'none';
-                input.setAttribute('accept', 'image/*');
-                input.removeAttribute('capture');
-                input.click();
-            });
-        }
-
-        const dropzone = uploader.querySelector('[data-testid="stFileUploaderDropzone"]') || uploader;
-        dropzone.addEventListener('click', function(e) {
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            const rect = dropzone.getBoundingClientRect();
-            menu.style.display = 'block';
-            menu.style.top = (rect.bottom + window.scrollY + 8) + 'px';
-            menu.style.left = (rect.left + window.scrollX + 10) + 'px';
-        }, true);
-
-        doc.addEventListener('click', function(e) {
-            if (!menu.contains(e.target)) menu.style.display = 'none';
-        });
-    }
-    setInterval(initUploadMenu, 500);
-})();
-</script>
-"""
-components.html(menu_js, height=0, scrolling=False)
