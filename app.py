@@ -449,6 +449,7 @@ st.markdown('<div class="sub-title">一眼万年，AI 为你寻找跨越时空�
 col1, col2, col3 = st.columns([1, 2, 1])
 
 with col2:
+    # 恢复最早版本：单个 Upload 框，手机端点 Upload 自动弹出“拍照 / 上传照片”
     uploaded_file = st.file_uploader(
         "📸 点此拍照 或 上传照片",
         type=["jpg", "jpeg", "png"],
