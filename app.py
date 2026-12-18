@@ -27,7 +27,7 @@ def local_css(file_name):
 
 local_css("styles/style.css")
 
-# ================= 2. 双库建立 =================
+# ================= 2. 双库建立（文库 + 标签库） =================
 DIM_COL_INDICES = {
     "自然元素": 5,
     "季节时间": 6,
@@ -54,7 +54,7 @@ def build_and_persist_dual_libraries():
             excel_path = p
             break
 
-    poems = []
+    poem_list = []
     dimension_tags = defaultdict(set)
     poem_id = 1
 
@@ -88,7 +88,7 @@ def build_and_persist_dual_libraries():
                 if not all_tags:
                     continue
 
-                poems.append({
+                poem_list.append({
                     "id": poem_id,
                     "title": title,
                     "era": era,
@@ -102,7 +102,7 @@ def build_and_persist_dual_libraries():
         except Exception:
             pass
 
-    if not poems:
+    if not poem_list:
         json_path = os.path.join(BASE_DIR, "poems_db.json")
         if os.path.exists(json_path):
             try:
@@ -112,7 +112,7 @@ def build_and_persist_dual_libraries():
                     tlist = [str(t).strip() for t in item.get("tags", []) if str(t).strip()]
                     if not tlist:
                         continue
-                    poems.append({
+                    poem_list.append({
                         "id": poem_id,
                         "title": item.get("title", "佚名"),
                         "era": item.get("era", "未知"),
@@ -126,8 +126,8 @@ def build_and_persist_dual_libraries():
             except Exception:
                 pass
 
-    if not poems:
-        poems = [{
+    if not poem_list:
+        poem_list = [{
             "id": 1, "title": "天净沙·秋思", "era": "元", "author": "马致远",
             "content": "枯藤老树昏鸦，小桥流水人家，古道西风瘦马。夕阳西下，断肠人在天涯。",
             "tags_by_dim": {
@@ -163,11 +163,11 @@ def build_and_persist_dual_libraries():
     cartesian_ways = math.prod(dim_sizes) if dim_sizes else 0
 
     tag_freq = defaultdict(int)
-    for p in poems:
+    for p in poem_list:
         for t in p["all_tags"]:
             tag_freq[t] += 1
 
-    tag_library = {
+    tag_lib = {
         "source_file": os.path.basename(excel_path) if excel_path else "fallback",
         "dimension_tags": {k: sorted(list(v)) for k, v in dimension_tags.items()},
         "dimension_counts": dim_counts,
@@ -183,19 +183,22 @@ def build_and_persist_dual_libraries():
         "built_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     }
 
-    poem_library = {
+    poem_lib = {
         "source_file": os.path.basename(excel_path) if excel_path else "fallback",
-        "total_poems": len(poems),
-        "poems": poems,
+        "total_poems": len(poem_list),
+        "poems": poem_list,
         "built_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     }
 
-    with open(POEM_LIB_PATH, "w", encoding="utf-8") as f:
-        json.dump(poem_library, f, ensure_ascii=False, indent=2)
-    with open(TAG_LIB_PATH, "w", encoding="utf-8") as f:
-        json.dump(tag_library, f, ensure_ascii=False, indent=2)
+    try:
+        with open(POEM_LIB_PATH, "w", encoding="utf-8") as f:
+            json.dump(poem_lib, f, ensure_ascii=False, indent=2)
+        with open(TAG_LIB_PATH, "w", encoding="utf-8") as f:
+            json.dump(tag_lib, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
 
-    return poem_library, tag_library
+    return poem_lib, tag_lib
 
 poem_library, tag_library = build_and_persist_dual_libraries()
 poems = poem_library["poems"]
@@ -270,7 +273,6 @@ def offline_scene_analyzer(uploaded_file):
         "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     }
 
-# ================= 4. 标签载体 =================
 def save_to_tag_carrier(parsed_data):
     carrier = {
         "image_hash": parsed_data["image_hash"],
@@ -280,11 +282,14 @@ def save_to_tag_carrier(parsed_data):
         "timestamp": parsed_data["time"],
     }
     st.session_state["tag_carrier"] = carrier
-    with open(CARRIER_PATH, "w", encoding="utf-8") as f:
-        json.dump(carrier, f, ensure_ascii=False, indent=2)
+    try:
+        with open(CARRIER_PATH, "w", encoding="utf-8") as f:
+            json.dump(carrier, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
     return carrier
 
-# ================= 5. 标签库组合计算 =================
+# ================= 4. 标签组合与文库匹配 =================
 SYNONYMS = {
     "夕阳": "黄昏", "落日": "黄昏", "晚霞": "黄昏", "余晖": "黄昏",
     "明月": "月亮", "月": "月亮", "白玉盘": "月亮",
@@ -298,19 +303,15 @@ SYNONYMS = {
 def normalize_tags(tags):
     out = []
     for t in tags:
-        std = SYNONYMS.get(t, t)
-        out.append(std)
+        out.append(SYNONYMS.get(t, t))
         out.append(t)
     return list(dict.fromkeys(out))
 
 def compute_best_combination(carrier):
-    raw_tags = carrier.get("raw_tags", [])
-    norm_tags = normalize_tags(raw_tags)
-
+    norm_tags = normalize_tags(carrier.get("raw_tags", []))
     dim_tags = tag_library["dimension_tags"]
     area_ratio = tag_library["dimension_area_ratio"]
     tag_freq = tag_library["tag_freq"]
-
     tag_to_dim = {}
     for dim, tlist in dim_tags.items():
         for t in tlist:
@@ -322,8 +323,7 @@ def compute_best_combination(carrier):
             dim = tag_to_dim[t]
             area = area_ratio.get(dim, 0.1)
             freq = tag_freq.get(t, 1)
-            score = area * 100 + freq * 2
-            candidates.append((t, dim, round(score, 2)))
+            candidates.append((t, dim, round(area * 100 + freq * 2, 2)))
 
     if not candidates:
         for lib_tag, dim in tag_to_dim.items():
@@ -331,8 +331,7 @@ def compute_best_combination(carrier):
                 if t in lib_tag or lib_tag in t:
                     area = area_ratio.get(dim, 0.1)
                     freq = tag_freq.get(lib_tag, 1)
-                    score = area * 100 + freq * 2
-                    candidates.append((lib_tag, dim, round(score, 2)))
+                    candidates.append((lib_tag, dim, round(area * 100 + freq * 2, 2)))
 
     seen = set()
     unique_cands = []
@@ -341,42 +340,29 @@ def compute_best_combination(carrier):
             seen.add(item[0])
             unique_cands.append(item)
 
-    best_details = unique_cands[:3]
-    best_combo = [item[0] for item in best_details]
-    combo_score = round(sum(item[2] for item in best_details), 2)
-
+    best_combo = [item[0] for item in unique_cands[:3]]
     if len(best_combo) < 3:
         for t in tag_library["unique_tags_all"]:
             if t not in best_combo:
-                dim = tag_to_dim.get(t, "意象关键词")
-                area = area_ratio.get(dim, 0.1)
                 best_combo.append(t)
-                best_details.append((t, dim, round(area * 100, 2)))
             if len(best_combo) >= 3:
                 break
 
     return {
         "normalized_tags": norm_tags,
         "best_combo": best_combo,
-        "best_combo_details": best_details,
-        "combo_score": combo_score,
-        "total_combinations": tag_library["total_combo_ways"],
-        "cartesian_combinations": tag_library["cartesian_ways"],
     }
 
-# ================= 6. 文库匹配 =================
 if "shown_poem_ids" not in st.session_state:
     st.session_state.shown_poem_ids = set()
 
 def match_poems_from_library(carrier, combination_info):
     if not poems:
         return []
-
     combo_tags = set(combination_info["best_combo"])
     all_norm_tags = set(combination_info["normalized_tags"])
     area_ratio = tag_library["dimension_area_ratio"]
     tag_freq = tag_library["tag_freq"]
-
     tag_to_dim = {}
     for dim, tlist in tag_library["dimension_tags"].items():
         for t in tlist:
@@ -419,7 +405,6 @@ def match_poems_from_library(carrier, combination_info):
             "poem": poem,
             "score": round(score, 2),
             "reason": "；".join(reasons) + "。",
-            "matched_tags": sorted(list(hit_combo | hit_raw))
         })
 
     results.sort(key=lambda x: x["score"], reverse=True)
@@ -428,11 +413,10 @@ def match_poems_from_library(carrier, combination_info):
         st.session_state.shown_poem_ids.add(item["poem"]["id"])
     if len(st.session_state.shown_poem_ids) >= max(len(poems) - 3, 1):
         st.session_state.shown_poem_ids.clear()
-
     return top3
 
-# ================= 7. 第一版满天瀑布古诗词背景 =================
-waterfall_html = '''
+# ================= 5. 满天瀑布古诗背景 =================
+waterfall_html = """
 <div class="full-bg-poem-container">
 <div class="z-poem layer-near pos-1">长风破浪会有时直挂云帆</div>
 <div class="z-poem layer-near pos-4">无边落木萧萧下不尽长江</div>
@@ -455,26 +439,31 @@ waterfall_html = '''
 <div class="z-poem layer-far pos-15">大漠沙如雪</div>
 <div class="z-poem layer-far pos-18">燕山月似钩</div>
 </div>
-'''
+"""
 st.markdown(waterfall_html, unsafe_allow_html=True)
 
-# ================= 8. 主界面 =================
+# ================= 6. 主界面 =================
 st.markdown('<div class="main-title">🌌 诗词意境 AI 识别</div>', unsafe_allow_html=True)
 st.markdown('<div class="sub-title">一眼万年，AI 为你寻找跨越时空的共鸣</div>', unsafe_allow_html=True)
 
 col1, col2, col3 = st.columns([1, 2, 1])
 
 with col2:
-    uploaded_file = st.file_uploader("📸 点此拍照 或 上传照片", type=["jpg", "jpeg", "png"], label_visibility="visible")
+    uploaded_file = st.file_uploader(
+        "📸 点此拍照 或 上传照片",
+        type=["jpg", "jpeg", "png"],
+        label_visibility="visible"
+    )
 
     if uploaded_file is None:
-        st.markdown('''
-        <div class="hint-box">
-            📸 <b>端侧离线解析</b>：纯代码 CV 模型，0 网络依赖<br>
-            🧮 <b>标签组合引擎</b>：math.comb 计算组合空间与面积权重<br>
-            📚 <b>双库联动</b>：标签库算最佳组合 → 文库精准匹配诗词
-        </div>
-        ''', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="hint-box">'
+            '📸 <b>端侧离线解析</b>：纯代码 CV 模型，0 网络依赖<br>'
+            '🧮 <b>标签组合引擎</b>：math.comb 计算组合空间与面积权重<br>'
+            '📚 <b>双库联动</b>：标签库算最佳组合 → 文库精准匹配诗词'
+            '</div>',
+            unsafe_allow_html=True
+        )
 
     if uploaded_file is not None:
         st.image(uploaded_file, caption="已捕捉的画面", use_container_width=True)
@@ -485,19 +474,21 @@ with col2:
             combo_info = compute_best_combination(carrier)
             top3 = match_poems_from_library(carrier, combo_info)
 
-            st.markdown('''
-            <div class="info-panel">
-                <b>🔍 画面意象：</b>''' + "、".join(carrier["raw_tags"]) + '''
-                <br><b>✨ 意境解析：</b>''' + carrier["scene_summary"] + '''
-                <br><b>🎯 最佳标签组合：</b>''' + " + ".join(combo_info["best_combo"]) + '''
-            </div>
-            ''', unsafe_allow_html=True)
+            with st.spinner("正在运行离线场景解析模型并检索双库..."):
+                html_text = (
+                        '<b>🔍 画面意象：</b>' + "、".join(carrier["raw_tags"]) +
+                        '<br><b>✨ 意境解析：</b>' + carrier["scene_summary"] +
+                        '<br><b>🎯 最佳标签组合：</b>' + "、".join(combo_info["best_combo"]) +
+                        '</div>'
+                )
+                st.markdown(html_text, unsafe_allow_html=True)
 
             for i, res in enumerate(top3):
-                st.markdown('''
-                <div class="poem-card">
-                    <div class="poem-title">Top ''' + str(i + 1) + ''' 《''' + res["poem"]["title"] + '''》 · ''' + res["poem"]["author"] + ''' · ''' + res["poem"]["era"] + '''</div>
-                    <div class="poem-content">''' + res["poem"]["content"] + '''</div>
-                    <div class="poem-reason"><b>匹配理由：</b>''' + res["reason"] + '''</div>
-                </div>
-                ''', unsafe_allow_html=True)
+                st.markdown(
+                    '<div class="poem-card">'
+                    '<div class="poem-title">Top ' + str(i + 1) + ' 《' + res["poem"]["title"] + '》 · ' + res["poem"]["author"] + ' · ' + res["poem"]["era"] + '</div>'
+                    '<div class="poem-content">' + res["poem"]["content"] + '</div>'
+                    '<div class="poem-reason"><b>匹配理由：</b>' + res["reason"] + '</div>'
+                    '</div>',
+                    unsafe_allow_html=True
+                )
