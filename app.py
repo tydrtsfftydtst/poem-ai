@@ -43,7 +43,6 @@ def clean_tag_list(val):
     text = str(val).strip()
     if not text or text.lower() in ["nan", "none"]:
         return []
-    # 去掉星级符号等噪声，只保留具体标签
     text = re.sub(r"[★☆]", "", text)
     parts = re.split(r"[,，、;；/\s]+", text)
     return [p.strip() for p in parts if p.strip()]
@@ -68,23 +67,18 @@ def build_and_persist_dual_libraries():
             for row in sheet.iter_rows(values_only=True):
                 if not row or len(row) < 5:
                     continue
-
                 title = str(row[1]).strip() if len(row) > 1 and row[1] is not None else ""
                 if title in ["诗词篇目", "None", "序号", "", "nan"]:
                     continue
-
                 era = str(row[2]).strip() if len(row) > 2 and row[2] is not None else "未知"
                 author = str(row[3]).strip() if len(row) > 3 and row[3] is not None else "佚名"
                 content = str(row[4]).strip() if len(row) > 4 and row[4] is not None else ""
-
-                # 修正：取不到正文时，尝试后续列里像诗句的文本，避免把“陈述/备注”当正文
                 if not content or content in ["陈述", "备注", "nan", "None"] or len(content) < 4:
                     for idx in range(4, min(len(row), 10)):
                         val = str(row[idx]).strip() if row[idx] is not None else ""
-                        if len(val) >= 6 and "，" in val or "。" in val:
+                        if len(val) >= 6 and ("，" in val or "。" in val):
                             content = val
                             break
-
                 if not content:
                     continue
 
@@ -192,7 +186,7 @@ def build_and_persist_dual_libraries():
 poem_library, tag_library = build_and_persist_dual_libraries()
 poems = poem_library["poems"]
 
-# ================= 2. 离线视觉模型（ChineseCLIP） =================
+# ================= 2. 离线视觉模型 =================
 @st.cache_resource
 def load_offline_clip_model():
     try:
@@ -243,12 +237,7 @@ def offline_model_analyzer(image_bytes):
         }
 
     try:
-        inputs = CLIP_PROCESSOR(
-            text=CANDIDATE_LABELS,
-            images=image,
-            return_tensors="pt",
-            padding=True
-        )
+        inputs = CLIP_PROCESSOR(text=CANDIDATE_LABELS, images=image, return_tensors="pt", padding=True)
         with TORCH.no_grad():
             outputs = CLIP_MODEL(**inputs)
             probs = outputs.logits_per_image.softmax(dim=1)[0]
@@ -301,7 +290,6 @@ def compute_best_combination(carrier):
     dim_tags = tag_library["dimension_tags"]
     area_ratio = tag_library["dimension_area_ratio"]
     tag_freq = tag_library["tag_freq"]
-
     tag_to_dim = {t: dim for dim, tlist in dim_tags.items() for t in tlist}
 
     details = []
@@ -316,11 +304,7 @@ def compute_best_combination(carrier):
     details.sort(key=lambda x: x[2], reverse=True)
     best_combo = [item[0] for item in details]
 
-    return {
-        "raw_tags": raw_tags,
-        "best_combo": best_combo,
-        "best_combo_details": details,
-    }
+    return {"raw_tags": raw_tags, "best_combo": best_combo, "best_combo_details": details}
 
 # ================= 5. 文库匹配（1:1精确） =================
 if "shown_poem_ids" not in st.session_state:
@@ -354,13 +338,7 @@ def match_poems_from_library(carrier, combination_info):
             score *= 0.6
 
         reason = "命中具体标签【" + "、".join(hit_tags) + "】。" if hit_tags else "无精确命中。"
-
-        results.append({
-            "poem": poem,
-            "score": round(score, 2),
-            "reason": reason,
-            "hit_count": len(hit_tags),
-        })
+        results.append({"poem": poem, "score": round(score, 2), "reason": reason, "hit_count": len(hit_tags)})
 
     results.sort(key=lambda x: (x["score"], x["hit_count"]), reverse=True)
     top3 = results[:3]
@@ -399,7 +377,7 @@ waterfall_html = """
 """
 st.markdown(waterfall_html, unsafe_allow_html=True)
 
-# ================= 7. 主界面（单 Upload -> 原生拍照/相册） =================
+# ================= 7. 主界面 =================
 st.markdown('<div class="main-title">🌌 诗词意境 AI 识别</div>', unsafe_allow_html=True)
 st.markdown('<div class="sub-title">一眼万年，AI 为你寻找跨越时空的共鸣</div>', unsafe_allow_html=True)
 
@@ -409,23 +387,27 @@ if "upload_mode" not in st.session_state:
 col1, col2, col3 = st.columns([1, 2, 1])
 
 with col2:
+    # 只保留一个 Upload 入口
     if st.button("📤 Upload", use_container_width=True, key="upload_trigger"):
-        st.session_state.upload_mode = None  # 展开两个原生选项
+        st.session_state.upload_mode = None
+        st.rerun()
 
     uploaded_file = None
 
+    # 点 Upload 后才出现两个选项：拍照 / 上传照片
     if st.session_state.upload_mode is None:
-        # 点 Upload 后弹出两个原生选项，不再用 JS 调隐藏 input
         c1, c2 = st.columns(2)
         with c1:
             if st.button("📷 拍照", use_container_width=True, key="choose_camera"):
                 st.session_state.upload_mode = "camera"
+                st.rerun()
         with c2:
             if st.button("🖼️ 上传照片", use_container_width=True, key="choose_album"):
                 st.session_state.upload_mode = "album"
+                st.rerun()
 
-    if st.session_state.upload_mode == "camera":
-        # 直接用 Streamlit 原生相机组件，手机 HTTPS 下直接调摄像头，不会“无法创建文件”
+    elif st.session_state.upload_mode == "camera":
+        # 原生相机组件，铺满宽度
         uploaded_file = st.camera_input("📷 请拍照", key="native_camera")
         if st.button("返回选择", key="back_from_camera"):
             st.session_state.upload_mode = None
@@ -433,7 +415,7 @@ with col2:
 
     elif st.session_state.upload_mode == "album":
         uploaded_file = st.file_uploader(
-            "🖼️ 请选择照片",
+            "🖼️ 请从相册选择照片",
             type=["jpg", "jpeg", "png"],
             key="native_album"
         )
@@ -481,11 +463,9 @@ with col2:
                     title_clean = p["title"].strip("《》").strip()
                     author_clean = p["author"].strip()
                     content_clean = p["content"].strip()
-
                     if not content_clean:
                         content_clean = "（原文缺失）"
 
-                    # 按标点拆句，右侧竖排一句一列，像图二那样
                     segments = [s for s in re.split(r"[，。！？；、\s]+", content_clean) if s]
                     vertical_cols = "".join(
                         '<div class="ink-verse-col">' + seg + '</div>' for seg in segments
