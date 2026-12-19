@@ -2,7 +2,6 @@ import os
 os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
 
 import streamlit as st
-import streamlit.components.v1 as components
 import re
 import io
 import json
@@ -21,7 +20,6 @@ POEM_LIB_PATH = os.path.join(BASE_DIR, "poem_library.json")
 TAG_LIB_PATH = os.path.join(BASE_DIR, "tag_library.json")
 CARRIER_PATH = os.path.join(BASE_DIR, "tag_carrier.json")
 
-# ================= 1. 加载外部 CSS =================
 def local_css(file_name):
     css_path = os.path.join(BASE_DIR, file_name)
     if os.path.exists(css_path):
@@ -30,7 +28,7 @@ def local_css(file_name):
 
 local_css("styles/style.css")
 
-# ================= 2. 双库建立（文库 + 标签库） =================
+# ================= 1. 双库建立（文库 + 标签库） =================
 DIM_COL_INDICES = {
     "自然元素": 5,
     "季节时间": 6,
@@ -45,6 +43,8 @@ def clean_tag_list(val):
     text = str(val).strip()
     if not text or text.lower() in ["nan", "none"]:
         return []
+    # 去掉星级符号等噪声，只保留具体标签
+    text = re.sub(r"[★☆]", "", text)
     parts = re.split(r"[,，、;；/\s]+", text)
     return [p.strip() for p in parts if p.strip()]
 
@@ -68,18 +68,23 @@ def build_and_persist_dual_libraries():
             for row in sheet.iter_rows(values_only=True):
                 if not row or len(row) < 5:
                     continue
+
                 title = str(row[1]).strip() if len(row) > 1 and row[1] is not None else ""
                 if title in ["诗词篇目", "None", "序号", "", "nan"]:
                     continue
+
                 era = str(row[2]).strip() if len(row) > 2 and row[2] is not None else "未知"
                 author = str(row[3]).strip() if len(row) > 3 and row[3] is not None else "佚名"
                 content = str(row[4]).strip() if len(row) > 4 and row[4] is not None else ""
-                if not content or content in ["陈述", "备注", "nan", "None"]:
-                    for idx in range(4, min(len(row), 12)):
+
+                # 修正：取不到正文时，尝试后续列里像诗句的文本，避免把“陈述/备注”当正文
+                if not content or content in ["陈述", "备注", "nan", "None"] or len(content) < 4:
+                    for idx in range(4, min(len(row), 10)):
                         val = str(row[idx]).strip() if row[idx] is not None else ""
-                        if len(val) > 6 and val not in ["陈述", "nan", "None"]:
+                        if len(val) >= 6 and "，" in val or "。" in val:
                             content = val
                             break
+
                 if not content:
                     continue
 
@@ -143,7 +148,6 @@ def build_and_persist_dual_libraries():
     comb_2 = math.comb(n_unique, 2) if n_unique >= 2 else 0
     comb_3 = math.comb(n_unique, 3) if n_unique >= 3 else 0
     total_combo_ways = comb_1 + comb_2 + comb_3
-
     dim_sizes = [len(s) for s in dimension_tags.values() if len(s) > 0]
     cartesian_ways = math.prod(dim_sizes) if dim_sizes else 0
 
@@ -188,7 +192,7 @@ def build_and_persist_dual_libraries():
 poem_library, tag_library = build_and_persist_dual_libraries()
 poems = poem_library["poems"]
 
-# ================= 3. 离线视觉模型加载（ChineseCLIP 零样本） =================
+# ================= 2. 离线视觉模型（ChineseCLIP） =================
 @st.cache_resource
 def load_offline_clip_model():
     try:
@@ -205,7 +209,6 @@ def load_offline_clip_model():
 CLIP_MODEL, CLIP_PROCESSOR, TORCH = load_offline_clip_model()
 
 def build_candidate_labels():
-    # 不做任何过滤：标签库里的所有具体标签原样保留，再加常见意象词
     lib_tags = [str(t).strip() for t in tag_library.get("unique_tags_all", []) if str(t).strip()]
     specific_base = [
         "桃花", "樱花", "荷花", "梅花", "柳树", "松树", "竹子", "草地", "森林",
@@ -215,8 +218,7 @@ def build_candidate_labels():
         "人物", "自拍", "花朵", "树木", "秋月", "寒蝉", "长亭", "杨柳", "梅子",
         "麦花", "菜花", "黄蝶", "莲叶", "白鹭", "翠柳", "西岭", "朝霞", "晚霞"
     ]
-    merged = []
-    seen = set()
+    merged, seen = [], set()
     for t in lib_tags + specific_base:
         if t and t not in seen:
             seen.add(t)
@@ -225,7 +227,6 @@ def build_candidate_labels():
 
 CANDIDATE_LABELS = build_candidate_labels()
 
-# ================= 4. 离线识别总入口（仅 ChineseCLIP，无像素兜底） =================
 def offline_model_analyzer(image_bytes):
     image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
     img_hash = hashlib.md5(image_bytes).hexdigest()
@@ -235,8 +236,8 @@ def offline_model_analyzer(image_bytes):
             "model": "ChineseCLIP-ZeroShot (Not Loaded)",
             "raw_tags": [],
             "confidence": {},
-            "scene_summary": "离线视觉模型未加载成功，请检查 transformers/torch 依赖或本地缓存。",
-            "features": {"candidate_count": len(CANDIDATE_LABELS)},
+            "scene_summary": "离线视觉模型未加载成功。",
+            "features": {},
             "image_hash": img_hash,
             "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         }
@@ -251,7 +252,7 @@ def offline_model_analyzer(image_bytes):
         with TORCH.no_grad():
             outputs = CLIP_MODEL(**inputs)
             probs = outputs.logits_per_image.softmax(dim=1)[0]
-            top_k = 6
+            top_k = 8
             values, indices = probs.topk(min(top_k, len(CANDIDATE_LABELS)))
             labels = [CANDIDATE_LABELS[int(i)] for i in indices]
             conf = {labels[i]: round(float(values[i]), 4) for i in range(len(labels))}
@@ -259,7 +260,7 @@ def offline_model_analyzer(image_bytes):
             "model": "ChineseCLIP-ZeroShot",
             "raw_tags": labels,
             "confidence": conf,
-            "scene_summary": "离线视觉模型识别到具体意象：" + "、".join(labels),
+            "scene_summary": "识别到具体意象：" + "、".join(labels),
             "features": {"candidate_count": len(CANDIDATE_LABELS)},
             "image_hash": img_hash,
             "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -269,13 +270,13 @@ def offline_model_analyzer(image_bytes):
             "model": "ChineseCLIP-ZeroShot (Error)",
             "raw_tags": [],
             "confidence": {},
-            "scene_summary": "离线视觉模型推理失败：" + str(e),
-            "features": {"candidate_count": len(CANDIDATE_LABELS)},
+            "scene_summary": "推理失败：" + str(e),
+            "features": {},
             "image_hash": img_hash,
             "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         }
 
-# ================= 5. 标签载体 =================
+# ================= 3. 标签载体 =================
 def save_to_tag_carrier(parsed_data):
     carrier = {
         "model": parsed_data.get("model", "unknown"),
@@ -294,79 +295,34 @@ def save_to_tag_carrier(parsed_data):
         pass
     return carrier
 
-# ================= 6. 标签库具体标签组合与权重（不做同义词归一、不过滤词） =================
+# ================= 4. 标签库全标签组合（1:1精确，无兜底、不截断） =================
 def compute_best_combination(carrier):
     raw_tags = list(dict.fromkeys(carrier.get("raw_tags", [])))
     dim_tags = tag_library["dimension_tags"]
     area_ratio = tag_library["dimension_area_ratio"]
     tag_freq = tag_library["tag_freq"]
 
-    tag_to_dim = {}
-    for dim, tlist in dim_tags.items():
-        for t in tlist:
-            tag_to_dim[t] = dim
+    tag_to_dim = {t: dim for dim, tlist in dim_tags.items() for t in tlist}
 
-    candidates = []
-    used_tags = set()
-
-    # 第一轮：精确具体标签命中
+    details = []
     for t in raw_tags:
         if t in tag_to_dim:
             dim = tag_to_dim[t]
-            area = area_ratio.get(dim, 0.1)
-            freq = tag_freq.get(t, 1)
-            score = area * 100 + freq * 2 + 10
-            candidates.append((t, dim, round(score, 2)))
-            used_tags.add(t)
+            score = round(area_ratio.get(dim, 0.1) * 100 + tag_freq.get(t, 1) * 2, 2)
+            details.append((t, dim, score))
+        else:
+            details.append((t, "未收录", 0.0))
 
-    # 第二轮：具体子串包含兜底（如“桃花”对“桃花”），但不改宽泛类别
-    for t in raw_tags:
-        if t in used_tags:
-            continue
-        for lib_tag, dim in tag_to_dim.items():
-            if lib_tag in t or t in lib_tag:
-                area = area_ratio.get(dim, 0.1)
-                freq = tag_freq.get(lib_tag, 1)
-                score = area * 100 + freq * 2
-                candidates.append((lib_tag, dim, round(score, 2)))
-                used_tags.add(lib_tag)
-                break
-
-    # 第三轮：原始具体标签直接保留
-    for t in raw_tags:
-        if len(candidates) >= 3:
-            break
-        if t not in used_tags:
-            dim = tag_to_dim.get(t, "意象关键词")
-            area = area_ratio.get(dim, 0.1)
-            freq = tag_freq.get(t, 1)
-            score = area * 80 + freq
-            candidates.append((t, dim, round(score, 2)))
-            used_tags.add(t)
-
-    seen = set()
-    unique_cands = []
-    for item in sorted(candidates, key=lambda x: x[2], reverse=True):
-        if item[0] not in seen:
-            seen.add(item[0])
-            unique_cands.append(item)
-
-    best_combo = [item[0] for item in unique_cands[:3]]
-
-    if len(best_combo) < 3:
-        for t in tag_library["unique_tags_all"]:
-            if t not in best_combo:
-                best_combo.append(t)
-            if len(best_combo) >= 3:
-                break
+    details.sort(key=lambda x: x[2], reverse=True)
+    best_combo = [item[0] for item in details]
 
     return {
         "raw_tags": raw_tags,
         "best_combo": best_combo,
-        "best_combo_details": unique_cands[:3],
+        "best_combo_details": details,
     }
 
-# ================= 7. 文库匹配 =================
+# ================= 5. 文库匹配（1:1精确） =================
 if "shown_poem_ids" not in st.session_state:
     st.session_state.shown_poem_ids = set()
 
@@ -374,57 +330,39 @@ def match_poems_from_library(carrier, combination_info):
     if not poems:
         return []
 
-    raw_tags = set(combination_info.get("raw_tags", []))
-    combo_tags = set(combination_info["best_combo"])
+    combo_tags = list(combination_info.get("best_combo", []))
     area_ratio = tag_library["dimension_area_ratio"]
     tag_freq = tag_library["tag_freq"]
-
-    tag_to_dim = {}
-    for dim, tlist in tag_library["dimension_tags"].items():
-        for t in tlist:
-            tag_to_dim[t] = dim
+    tag_to_dim = {t: dim for dim, tlist in tag_library["dimension_tags"].items() for t in tlist}
 
     results = []
     for poem in poems:
         poem_tags = set(poem["all_tags"])
-        score = 1.0
-        hit_combo = combo_tags & poem_tags
-        hit_raw = raw_tags & poem_tags
-
-        for t in hit_combo:
-            dim = tag_to_dim.get(t, "意象关键词")
-            score += 100 * (0.5 + area_ratio.get(dim, 0.1)) + tag_freq.get(t, 1)
-
-        for t in hit_raw:
-            if t not in hit_combo:
-                dim = tag_to_dim.get(t, "意象关键词")
-                score += 60 * (0.5 + area_ratio.get(dim, 0.1))
+        score = 0.0
+        hit_tags = []
 
         for t in combo_tags:
-            if t not in hit_combo:
-                for pt in poem_tags:
-                    if (len(t) >= 2 or len(pt) >= 2) and (t in pt or pt in t):
-                        score += 30
-                        break
+            if t in poem_tags:
+                dim = tag_to_dim.get(t, "意象关键词")
+                score += 100 * area_ratio.get(dim, 0.1) + tag_freq.get(t, 1) * 2
+                hit_tags.append(t)
+
+        if score == 0:
+            continue
 
         if poem["id"] in st.session_state.shown_poem_ids and len(poems) > 15:
             score *= 0.6
 
-        reasons = []
-        if hit_combo:
-            reasons.append("命中具体标签【" + "、".join(sorted(list(hit_combo))) + "】")
-        if hit_raw - hit_combo:
-            reasons.append("画面具体意象呼应【" + "、".join(sorted(list(hit_raw - hit_combo))) + "】")
-        if not reasons:
-            reasons.append("依据具体标签权重与整体意境契合度推荐")
+        reason = "命中具体标签【" + "、".join(hit_tags) + "】。" if hit_tags else "无精确命中。"
 
         results.append({
             "poem": poem,
             "score": round(score, 2),
-            "reason": "；".join(reasons) + "。",
+            "reason": reason,
+            "hit_count": len(hit_tags),
         })
 
-    results.sort(key=lambda x: x["score"], reverse=True)
+    results.sort(key=lambda x: (x["score"], x["hit_count"]), reverse=True)
     top3 = results[:3]
 
     for item in top3:
@@ -434,7 +372,7 @@ def match_poems_from_library(carrier, combination_info):
 
     return top3
 
-# ================= 8. 满天瀑布古诗背景 =================
+# ================= 6. 瀑布流古诗背景 =================
 waterfall_html = """
 <div class="full-bg-poem-container">
 <div class="z-poem layer-near pos-1">长风破浪会有时直挂云帆</div>
@@ -461,27 +399,55 @@ waterfall_html = """
 """
 st.markdown(waterfall_html, unsafe_allow_html=True)
 
-# ================= 9. 主界面 =================
+# ================= 7. 主界面（单 Upload -> 原生拍照/相册） =================
 st.markdown('<div class="main-title">🌌 诗词意境 AI 识别</div>', unsafe_allow_html=True)
 st.markdown('<div class="sub-title">一眼万年，AI 为你寻找跨越时空的共鸣</div>', unsafe_allow_html=True)
+
+if "upload_mode" not in st.session_state:
+    st.session_state.upload_mode = None
 
 col1, col2, col3 = st.columns([1, 2, 1])
 
 with col2:
-    uploaded_file = st.file_uploader(
-        "📸 点此拍照 或 上传照片",
-        type=["jpg", "jpeg", "png"],
-        label_visibility="visible",
-        key="main_uploader"
-    )
+    if st.button("📤 Upload", use_container_width=True, key="upload_trigger"):
+        st.session_state.upload_mode = None  # 展开两个原生选项
+
+    uploaded_file = None
+
+    if st.session_state.upload_mode is None:
+        # 点 Upload 后弹出两个原生选项，不再用 JS 调隐藏 input
+        c1, c2 = st.columns(2)
+        with c1:
+            if st.button("📷 拍照", use_container_width=True, key="choose_camera"):
+                st.session_state.upload_mode = "camera"
+        with c2:
+            if st.button("🖼️ 上传照片", use_container_width=True, key="choose_album"):
+                st.session_state.upload_mode = "album"
+
+    if st.session_state.upload_mode == "camera":
+        # 直接用 Streamlit 原生相机组件，手机 HTTPS 下直接调摄像头，不会“无法创建文件”
+        uploaded_file = st.camera_input("📷 请拍照", key="native_camera")
+        if st.button("返回选择", key="back_from_camera"):
+            st.session_state.upload_mode = None
+            st.rerun()
+
+    elif st.session_state.upload_mode == "album":
+        uploaded_file = st.file_uploader(
+            "🖼️ 请选择照片",
+            type=["jpg", "jpeg", "png"],
+            key="native_album"
+        )
+        if st.button("返回选择", key="back_from_album"):
+            st.session_state.upload_mode = None
+            st.rerun()
 
     if uploaded_file is None:
-        model_status = "ChineseCLIP 零样本模型已就绪" if CLIP_MODEL is not None else "ChineseCLIP 未加载（请检查依赖或缓存）"
+        model_status = "ChineseCLIP 零样本模型已就绪" if CLIP_MODEL is not None else "ChineseCLIP 未加载"
         st.markdown(
             '<div class="hint-box">'
             '📸 <b>离线具体物体标签识别模型</b>：' + model_status + '<br>'
             '🏷️ <b>标签载体</b>：识别具体标签存入 tag_carrier.json<br>'
-            '📚 <b>双库联动</b>：具体标签组合 → 文库精准匹配 Top3 诗词'
+            '📚 <b>双库联动</b>：全部具体标签 1:1 精确匹配 → 文库输出诗词'
             '</div>',
             unsafe_allow_html=True
         )
@@ -489,17 +455,18 @@ with col2:
     if uploaded_file is not None:
         st.image(uploaded_file, caption="已捕捉的画面", use_container_width=True)
 
-        with st.spinner("正在运行离线具体物体标签识别模型，并检索双库..."):
+        with st.spinner("正在运行离线模型并检索双库..."):
             image_bytes = uploaded_file.getvalue()
             parsed = offline_model_analyzer(image_bytes)
             carrier = save_to_tag_carrier(parsed)
 
             if not carrier.get("raw_tags"):
-                st.error("离线视觉模型未识别出具体标签：" + carrier.get("scene_summary", ""))
+                st.error("未识别出具体标签：" + carrier.get("scene_summary", ""))
             else:
                 combo_info = compute_best_combination(carrier)
                 top3 = match_poems_from_library(carrier, combo_info)
 
+                matched_str = " + ".join(combo_info["best_combo"]) if combo_info["best_combo"] else "无精确命中"
                 with st.spinner("正在运行离线场景解析模型并检索双库..."):
                     html_text = (
                             '<b>🔍 画面意象：</b>' + "、".join(carrier["raw_tags"]) +
@@ -511,10 +478,14 @@ with col2:
 
                 for i, res in enumerate(top3):
                     p = res["poem"]
-                    title_clean = p["title"].strip("《》")
-                    content_clean = p["content"].strip()
+                    title_clean = p["title"].strip("《》").strip()
                     author_clean = p["author"].strip()
+                    content_clean = p["content"].strip()
 
+                    if not content_clean:
+                        content_clean = "（原文缺失）"
+
+                    # 按标点拆句，右侧竖排一句一列，像图二那样
                     segments = [s for s in re.split(r"[，。！？；、\s]+", content_clean) if s]
                     vertical_cols = "".join(
                         '<div class="ink-verse-col">' + seg + '</div>' for seg in segments
@@ -525,93 +496,10 @@ with col2:
                         '  <div class="ink-left">'
                         '    <div class="ink-top">Top ' + str(i + 1) + '</div>'
                         '    <div class="ink-title">《' + title_clean + '》</div>'
-                        '    <div class="ink-author">诗人：' + author_clean + '</div>'
+                        '    <div class="ink-author">' + author_clean + '</div>'
                         '  </div>'
                         '  <div class="ink-right">' + vertical_cols + '</div>'
                         '</div>'
                         '<div class="poem-reason"><b>匹配理由：</b>' + res["reason"] + '</div>'
                     )
                     st.markdown(card_html, unsafe_allow_html=True)
-
-# ================= 10. 微信式 Upload 菜单 =================
-upload_menu_js = """
-<script>
-(function() {
-    const doc = window.parent.document;
-    let programmaticClick = false;
-
-    function initWeChatStyleMenu() {
-        const uploader = doc.querySelector('[data-testid="stFileUploader"]');
-        if (!uploader) return;
-        const input = uploader.querySelector('input[type="file"]');
-        if (!input) return;
-
-        input.setAttribute('accept', 'image/*');
-        const dropzone = uploader.querySelector('[data-testid="stFileUploaderDropzone"]') || uploader;
-
-        let menu = doc.getElementById('wechat-upload-sheet');
-        if (!menu) {
-            menu = doc.createElement('div');
-            menu.id = 'wechat-upload-sheet';
-            menu.innerHTML =
-                '<div class="wx-mask" id="wx-mask"></div>' +
-                '<div class="wx-sheet">' +
-                '  <div class="wx-opt" id="wx-camera">📷 拍照</div>' +
-                '  <div class="wx-opt" id="wx-album">🖼️ 上传照片</div>' +
-                '  <div class="wx-cancel" id="wx-cancel">取消</div>' +
-                '</div>';
-            const style = doc.createElement('style');
-            style.innerHTML =
-                '#wechat-upload-sheet{display:none;position:fixed;inset:0;z-index:2147483647;font-family:sans-serif;}' +
-                '.wx-mask{position:absolute;inset:0;background:rgba(0,0,0,0.55);}' +
-                '.wx-sheet{position:absolute;left:0;right:0;bottom:0;background:#1f1f1f;padding:12px 16px 24px;border-radius:18px 18px 0 0;color:#fff;}' +
-                '.wx-opt{padding:16px;text-align:center;font-size:17px;border-bottom:1px solid rgba(255,255,255,0.08);cursor:pointer;}' +
-                '.wx-opt:active{background:rgba(255,255,255,0.08);}' +
-                '.wx-cancel{margin-top:10px;padding:14px;text-align:center;font-size:16px;color:#64ffda;background:rgba(255,255,255,0.06);border-radius:12px;cursor:pointer;}';
-            doc.head.appendChild(style);
-            doc.body.appendChild(menu);
-
-            const hide = () => { menu.style.display = 'none'; };
-
-            doc.getElementById('wx-mask').addEventListener('click', hide);
-            doc.getElementById('wx-cancel').addEventListener('click', hide);
-
-            doc.getElementById('wx-camera').addEventListener('click', function(e) {
-                e.stopPropagation();
-                hide();
-                input.setAttribute('accept', 'image/*');
-                input.setAttribute('capture', 'environment');
-                programmaticClick = true;
-                input.click();
-            });
-
-            doc.getElementById('wx-album').addEventListener('click', function(e) {
-                e.stopPropagation();
-                hide();
-                input.setAttribute('accept', 'image/*');
-                input.removeAttribute('capture');
-                programmaticClick = true;
-                input.click();
-            });
-        }
-
-        if (dropzone.dataset.wxBound !== '1') {
-            dropzone.dataset.wxBound = '1';
-            dropzone.addEventListener('click', function(e) {
-                if (programmaticClick) {
-                    programmaticClick = false;
-                    return;
-                }
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                const menuEl = doc.getElementById('wechat-upload-sheet');
-                if (menuEl) menuEl.style.display = 'block';
-            }, true);
-        }
-    }
-
-    setInterval(initWeChatStyleMenu, 400);
-})();
-</script>
-"""
-components.html(upload_menu_js, height=0, scrolling=False)

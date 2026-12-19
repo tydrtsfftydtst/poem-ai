@@ -45,26 +45,26 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"]
     z-index: 10;
 }
 
-/* ================= 3. 上传框 ================= */
-[data-testid='stFileUploader'] {
-    background-color: rgba(17, 25, 40, 0.65) !important;
-    border: 2px dashed #64ffda !important;
-    border-radius: 14px !important;
-    padding: 36px !important;
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    box-shadow: 0 0 20px rgba(100, 255, 218, 0.15);
-    position: relative;
-    z-index: 10;
-}
-
-[data-testid='stFileUploader'] button {
+/* ================= 3. 上传/拍照按钮与组件 ================= */
+.stButton > button {
     background: linear-gradient(90deg, #64ffda 0%, #3b82f6 100%) !important;
     color: #0b0f19 !important;
     border-radius: 24px !important;
     border: none !important;
-    padding: 10px 28px !important;
+    padding: 12px 24px !important;
     font-weight: bold !important;
+}
+
+[data-testid='stFileUploader'],
+[data-testid='stCameraInput'] {
+    background-color: rgba(17, 25, 40, 0.65) !important;
+    border: 2px dashed #64ffda !important;
+    border-radius: 14px !important;
+    padding: 24px !important;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 0 20px rgba(100, 255, 218, 0.15);
+    position: relative;
+    z-index: 10;
 }
 
 .hint-box {
@@ -94,57 +94,57 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"]
     z-index: 10;
 }
 
-/* ================= 5. 水墨分栏卡片 ================= */
+/* ================= 5. 图二风格水墨卡片 ================= */
 .ink-poem-card {
     display: flex;
     flex-direction: row;
     align-items: stretch;
-    background: rgba(250, 248, 240, 0.94);
-    border-left: 6px solid #7a2e2e;
-    border-radius: 12px;
-    padding: 22px 26px;
-    margin-bottom: 10px;
+    background: #f6f3ea; /* 宣纸白 */
+    color: #111;
+    border: 1px solid #d9d4c7;
+    border-radius: 10px;
+    padding: 26px 30px;
+    margin-bottom: 12px;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     position: relative;
     z-index: 10;
-    gap: 18px;
+    gap: 24px;
+    min-height: 260px;
 }
 
 .ink-left {
-    flex: 1;
+    flex: 0.9;
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    text-align: center;
-    border-right: 1px solid rgba(0, 0, 0, 0.15);
-    padding-right: 14px;
+    justify-content: flex-end;
+    align-items: flex-start;
+    text-align: left;
+    padding-right: 16px;
+    border-right: 1px solid rgba(0, 0, 0, 0.12);
 }
 
 .ink-top {
     font-family: 'KaiTi', '楷体', 'STKaiti', serif;
-    font-size: 1.25rem;
+    font-size: 1.15rem;
     color: #8b2c23;
     font-weight: bold;
-    letter-spacing: 2px;
-    margin-bottom: 8px;
+    margin-bottom: 10px;
 }
 
 .ink-title {
     font-family: 'KaiTi', '楷体', 'STKaiti', serif;
-    font-size: 1.7rem;
-    font-weight: 800;
-    color: #1f2937;
-    margin-bottom: 10px;
-    letter-spacing: 2px;
+    font-size: 2rem;
+    font-weight: 700;
+    color: #111;
+    margin-bottom: 12px;
+    line-height: 1.4;
 }
 
 .ink-author {
     font-family: 'KaiTi', '楷体', 'STKaiti', serif;
-    font-size: 1.25rem;
-    color: #374151;
-    font-weight: bold;
-    letter-spacing: 2px;
+    font-size: 1.3rem;
+    color: #333;
+    font-weight: 500;
 }
 
 .ink-right {
@@ -153,20 +153,20 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"]
     flex-direction: row-reverse;
     justify-content: center;
     align-items: flex-start;
-    gap: 12px;
-    padding-left: 10px;
+    gap: 14px;
     overflow-x: auto;
+    padding: 6px 0;
 }
 
 .ink-verse-col {
     writing-mode: vertical-rl;
     text-orientation: upright;
     font-family: 'KaiTi', '楷体', 'STKaiti', '行楷', serif;
-    font-size: 1.35rem;
-    line-height: 1.8;
-    letter-spacing: 4px;
-    color: #111827;
-    font-weight: 600;
+    font-size: 1.65rem;
+    line-height: 1.9;
+    letter-spacing: 6px;
+    color: #111;
+    font-weight: 500;
     white-space: nowrap;
 }
 
@@ -249,5 +249,5 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"]
     .main-title { font-size: 2.2em !important; letter-spacing: 2px; }
     .sub-title { font-size: 1em !important; }
     .ink-poem-card { flex-direction: column; }
-    .ink-left { border-right: none; border-bottom: 1px dashed rgba(0,0,0,0.2); padding-bottom: 12px; padding-right: 0; }
+    .ink-left { border-right: none; border-bottom: 1px dashed rgba(0,0,0,0.2); padding-right: 0; padding-bottom: 12px; }
 }
