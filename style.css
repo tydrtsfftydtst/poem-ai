@@ -78,7 +78,7 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"]
     text-shadow: 0 2px 5px rgba(0, 0, 0, 0.8);
 }
 
-/* ================= 4. 解析信息面板 ================= */
+/* ================= 4. 识别信息面板 ================= */
 .info-panel {
     background: rgba(15, 23, 42, 0.78);
     border: 1px solid rgba(100, 255, 218, 0.35);
@@ -94,7 +94,7 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"]
     z-index: 10;
 }
 
-/* ================= 5. 水墨诗词卡片（按手绘图1排版） ================= */
+/* ================= 5. 水墨分栏卡片 ================= */
 .ink-poem-card {
     display: flex;
     flex-direction: row;
@@ -147,10 +147,6 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"]
     letter-spacing: 2px;
 }
 
-.ink-divider {
-    display: none;
-}
-
 .ink-right {
     flex: 1.6;
     display: flex;
@@ -186,7 +182,7 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"]
     z-index: 10;
 }
 
-/* ================= 6. 瀑布流古诗 ================= */
+/* ================= 6. 20句古诗瀑布流 ================= */
 .full-bg-poem-container {
     position: fixed !important;
     top: 0 !important;
@@ -247,7 +243,7 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"]
     100% { transform: translateY(118vh); opacity: 0; }
 }
 
-/* ================= 7. 手机适配 ================= */
+/* ================= 7. 手机端适配 ================= */
 @media screen and (max-width: 768px) {
     .z-poem { display: none !important; }
     .main-title { font-size: 2.2em !important; letter-spacing: 2px; }
