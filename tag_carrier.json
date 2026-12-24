@@ -1,0 +1,30 @@
+{
+  "model": "ChineseCLIP-ZeroShot(Label-Constrained)",
+  "image_hash": "d6f29f5d0439f86dad694b4ea2d32fad",
+  "raw_tags": [
+    "花影",
+    "夏秋之交",
+    "清秋",
+    "树荫",
+    "采薇",
+    "残花",
+    "疏桐",
+    "春意"
+  ],
+  "confidence": {
+    "花影": 0.1419,
+    "夏秋之交": 0.0429,
+    "清秋": 0.039,
+    "树荫": 0.0378,
+    "采薇": 0.0327,
+    "残花": 0.0326,
+    "疏桐": 0.0288,
+    "春意": 0.0284
+  },
+  "features": {
+    "candidate_count": 669,
+    "constrained_by_tag_library": true
+  },
+  "scene_summary": "标签库约束下识别到具体意象：花影、夏秋之交、清秋、树荫、采薇、残花、疏桐、春意",
+  "timestamp": "2026-12-24 17:08:04"
+}
